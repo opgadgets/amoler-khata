@@ -6,7 +6,7 @@ def keyFile = System.getenv('SIGN_FILE')
 
 android {
     namespace = 'com.opgadgets.webapp'
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = conf.appId
         minSdk = 24

@@ -27,7 +27,7 @@ jobs:
         run: |
           SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
           yes | $SM --licenses > /dev/null || true
-          $SM "platforms;android-37" "build-tools;37.0.0" > /dev/null
+          $SM "platforms;android-36" "build-tools;37.0.0" > /dev/null
           echo "BT=$ANDROID_HOME/build-tools/37.0.0" >> $GITHUB_ENV
       - name: Prepare
         run: pip install -q pillow && python3 android/prepare.py
