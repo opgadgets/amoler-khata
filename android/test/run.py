@@ -15,7 +15,11 @@ def nodes():
     sh('uiautomator dump /sdcard/ui.xml')
     try: root = ET.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml', raw=True))
     except ET.ParseError: return []
-    return [('|'.join(nfc(n.get(k)) for k in ('text', 'content-desc', 'resource-id')), list(map(int, re.findall(r'\d+', n.get('bounds')))), n.get('package')) for n in root.iter('node')]
+    ns = [('|'.join(nfc(n.get(k)) for k in ('text', 'content-desc', 'resource-id')), list(map(int, re.findall(r'\d+', n.get('bounds')))), n.get('package')) for n in root.iter('node')]
+    # এমুলেটরের নিজের অ্যাপ (যেমন Pixel Launcher) হ্যাং করলে তার মেসেজ সরিয়ে আবার দেখা হয়
+    for t, (a, b, c, d), _ in ns:
+        if 'aerr_wait' in t: sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(3); return []
+    return ns
 def find(t, nth=0, wait=25):
     t, end = nfc(t), time.time() + wait
     while True:
@@ -40,7 +44,7 @@ def ok(c, m):
     if not c: shot('FAIL'); sys.exit(1)
 
 print(adb('install', '-r', sys.argv[1]))
-sh('settings put system screen_off_timeout 1800000'); launch()
+sh('settings put system screen_off_timeout 1800000'); sh('settings put global hide_error_dialogs 1'); time.sleep(10); launch()
 find('ওয়াক্ত লেখা'); shot('1-day'); ok(True, 'অ্যাপ খোলে')
 
 # ---------- এই অ্যাপের নিজের পরীক্ষা ----------
@@ -72,5 +76,6 @@ scroll_tap('ব্যাকআপ ফেরান'); time.sleep(3); shot('8-pick
 tap(r'^আজ\|', -1); find('বাকি ৯০০ বার'); find('১/৫'); shot('9-restored'); ok(True, 'ব্যাকআপ ফেরালে হিসাব ফিরে আসে')
 
 sh('cmd uimode night yes'); time.sleep(4); launch(); find('ওয়াক্ত লেখা'); shot('10-dark'); ok(True, 'ডার্ক মোডে চলে')
-log = [l for l in adb('logcat', '-d').splitlines() if 'FATAL EXCEPTION' in l]
-ok(not log, 'কোনো ক্র্যাশ নেই'); print('সব পরীক্ষা পাস')
+lines = adb('logcat', '-d').splitlines()
+log = [l for i, l in enumerate(lines) if f'ANR in {PKG}' in l or 'FATAL EXCEPTION' in l and PKG in ' '.join(lines[i:i + 3])]
+ok(not log, 'অ্যাপ ক্র্যাশ বা হ্যাং করেনি'); print('সব পরীক্ষা পাস')
