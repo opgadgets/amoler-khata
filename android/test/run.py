@@ -27,12 +27,11 @@ def find(t, nth=0, wait=25):
 def tap(t, nth=0):
     a, b, c, d = find(t, nth); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1.2)
 def scroll_tap(t, nth=0):
-    # পর্দার বাইরের জিনিসও তালিকায় আসে, তাই মাঝামাঝি না আসা পর্যন্ত স্ক্রল করা হয়
-    for _ in range(15):
-        a, b, c, d = find(t, nth); y = (b + d) // 2
+    # পর্দার বাইরের জিনিসও তালিকায় আসে (মাপ ০), তাই মাঝামাঝি না আসা পর্যন্ত আগে নিচে, পরে ওপরে স্ক্রল করা হয়
+    for i in range(20):
+        a, b, c, d = find(t, nth)
         if 400 < b and d < 2100 and d - b > 40: return tap(t, nth)
-        up = b > 400
-        sh('input swipe 540 1500 540 900 400' if up else 'input swipe 540 900 540 1500 400'); time.sleep(.8)
+        sh('input swipe 540 1500 540 900 400' if i < 8 else 'input swipe 540 900 540 1500 400'); time.sleep(.8)
     shot('FAIL'); sys.exit(f'স্ক্রল করেও পাওয়া যায়নি: {t}')
 def launch(): sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(4)
 def front(): return PKG in ''.join(l for l in sh('dumpsys activity activities').splitlines() if 'ResumedActivity' in l)
