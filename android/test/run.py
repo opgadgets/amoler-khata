@@ -19,7 +19,7 @@ def nodes():
 def find(t, nth=0, wait=25):
     t, end = nfc(t), time.time() + wait
     while True:
-        ns = nodes(); hit = [n for n in ns if re.search(t, n[0]) and n[1][3] > n[1][1]]
+        ns = nodes(); hit = [n for n in ns if re.search(t, n[0])]
         if len(hit) > max(nth, 0): return hit[nth][1]
         if time.time() > end:
             shot('FAIL'); print('স্ক্রিনে ছিল:', [n[0] for n in ns if n[0].strip('|')]); sys.exit(f'পাওয়া যায়নি: {t}')
@@ -28,12 +28,12 @@ def tap(t, nth=0):
     a, b, c, d = find(t, nth); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1.2)
 def scroll_tap(t, nth=0):
     # পর্দার বাইরের জিনিসও তালিকায় আসে, তাই মাঝামাঝি না আসা পর্যন্ত স্ক্রল করা হয়
-    for _ in range(12):
+    for _ in range(15):
         a, b, c, d = find(t, nth); y = (b + d) // 2
-        if 400 < y < 2050 and d - b > 40: return tap(t, nth)
-        up = y >= 2050 or d - b <= 40
+        if 400 < b and d < 2100 and d - b > 40: return tap(t, nth)
+        up = b > 400
         sh('input swipe 540 1500 540 900 400' if up else 'input swipe 540 900 540 1500 400'); time.sleep(.8)
-    sys.exit(f'স্ক্রল করেও পাওয়া যায়নি: {t}')
+    shot('FAIL'); sys.exit(f'স্ক্রল করেও পাওয়া যায়নি: {t}')
 def launch(): sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(4)
 def front(): return PKG in ''.join(l for l in sh('dumpsys activity activities').splitlines() if 'ResumedActivity' in l)
 def ok(c, m):
