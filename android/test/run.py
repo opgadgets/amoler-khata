@@ -1,0 +1,71 @@
+"""এমুলেটরে আসল APK বসিয়ে ব্যবহারকারীর মতো চালিয়ে দেখে। ভুল পেলে বিল্ড থামে, ছবি shots/ ফোল্ডারে থাকে।"""
+import json, pathlib, re, subprocess, sys, time, unicodedata
+import xml.etree.ElementTree as ET
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PKG = re.search(r'^appId=(.+)$', (ROOT / 'android/app.properties').read_text('utf-8'), re.M)[1].strip()
+SHOTS = ROOT / 'shots'; SHOTS.mkdir(exist_ok=True)
+nfc = lambda s: unicodedata.normalize('NFC', s or '')
+def adb(*a, raw=False):
+    r = subprocess.run(['adb', *a], capture_output=True, timeout=120)
+    return r.stdout if raw else r.stdout.decode('utf-8', 'replace') + r.stderr.decode('utf-8', 'replace')
+def sh(c): return adb('shell', c)
+def shot(n): (SHOTS / f'{n}.png').write_bytes(adb('exec-out', 'screencap', '-p', raw=True))
+def nodes():
+    sh('uiautomator dump /sdcard/ui.xml')
+    try: root = ET.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml', raw=True))
+    except ET.ParseError: return []
+    return [('|'.join(nfc(n.get(k)) for k in ('text', 'content-desc', 'resource-id')), list(map(int, re.findall(r'\d+', n.get('bounds')))), n.get('package')) for n in root.iter('node')]
+def find(t, nth=0, wait=25):
+    t, end = nfc(t), time.time() + wait
+    while True:
+        ns = nodes(); hit = [n for n in ns if re.search(t, n[0]) and n[1][3] > n[1][1]]
+        if len(hit) > nth: return hit[nth][1]
+        if time.time() > end:
+            shot('FAIL'); print('স্ক্রিনে ছিল:', [n[0] for n in ns if n[0].strip('|')]); sys.exit(f'পাওয়া যায়নি: {t}')
+        time.sleep(1)
+def tap(t, nth=0):
+    a, b, c, d = find(t, nth); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1.2)
+def launch(): sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(4)
+def front(): return PKG in ''.join(l for l in sh('dumpsys activity activities').splitlines() if 'ResumedActivity' in l)
+def ok(c, m):
+    print(('ঠিক আছে: ' if c else 'ভুল: ') + m, flush=True)
+    if not c: shot('FAIL'); sys.exit(1)
+
+print(adb('install', '-r', sys.argv[1]))
+sh('settings put system screen_off_timeout 1800000'); launch()
+find('ওয়াক্ত লেখা'); shot('1-day'); ok(True, 'অ্যাপ খোলে')
+
+# ---------- এই অ্যাপের নিজের পরীক্ষা ----------
+def tab(name, shot_name, expect):
+    tap(f'^{name}\\|'); find(expect); shot(shot_name); ok(True, f'"{name}" পাতা খোলে')
+
+tap(r'\|fajrj$'); find('১/৫'); ok(True, 'ফজর জামাতে লেখা যায়')
+tap(r'\|t100'); find('বাকি ৯০০ বার'); ok(True, 'যিকির গোনা যায়')
+sh(f'am force-stop {PKG}'); launch(); find('বাকি ৯০০ বার'); find('১/৫'); shot('2-after-restart'); ok(True, 'অ্যাপ বন্ধ করে খুললেও হিসাব থাকে')
+tab('নামাজের পর', '3-post', 'ইস্তিগফার')
+tab('মাস', '4-month', 'কোন ওয়াক্ত কেমন')
+tab('গ্রাফ', '5-graph', 'টেবিলে দেখুন')
+tab('টার্গেট', '6-target', 'প্রতিদিনের টার্গেট')
+
+sh('input keyevent 4'); time.sleep(2); find('ওয়াক্ত লেখা'); ok(front(), 'পেছনের বাটনে "আজ" পাতায় ফেরে')
+sh('input keyevent 4'); time.sleep(3); ok(not front(), '"আজ" পাতা থেকে পেছনের বাটনে অ্যাপ বন্ধ হয়')
+
+launch(); tap(r'^টার্গেট\|'); find('প্রতিদিনের টার্গেট')
+for _ in range(4): sh('input swipe 540 1700 540 500 200'); time.sleep(.6)
+find('ব্যাকআপ নামান'); find('আনইনস্টল করলে'); shot('7-backup')
+ok(not any('Install app' in n[0] for n in nodes()), '"Install app" লেখা দেখায় না')
+tap('ব্যাকআপ নামান'); time.sleep(2); shot('8-saved')
+f = sh('ls /sdcard/Download/').split(); print(f)
+f = [x for x in f if x.startswith('amoler-khata-backup')]; ok(len(f) == 1, 'ব্যাকআপ ফাইল Download ফোল্ডারে যায়')
+d = json.loads(adb('exec-out', 'cat', f'/sdcard/Download/{f[0]}', raw=True))
+ok(any(v.get('p', {}).get('fajr') == 'j' for v in d['docs'].values()), 'ব্যাকআপ ফাইলে হিসাব আছে')
+
+sh(f'pm clear {PKG}'); launch(); find('০/৫'); tap(r'^টার্গেট\|'); find('প্রতিদিনের টার্গেট')
+for _ in range(4): sh('input swipe 540 1700 540 500 200'); time.sleep(.6)
+tap('ব্যাকআপ ফেরান'); time.sleep(3); shot('9-picker'); tap('amoler-khata-backup'); time.sleep(3)
+tap(r'^আজ\|'); find('বাকি ৯০০ বার'); find('১/৫'); shot('10-restored'); ok(True, 'ব্যাকআপ ফেরালে হিসাব ফিরে আসে')
+
+sh('cmd uimode night yes'); time.sleep(4); launch(); find('ওয়াক্ত লেখা'); shot('11-dark'); ok(True, 'ডার্ক মোডে চলে')
+log = [l for l in adb('logcat', '-d').splitlines() if 'FATAL EXCEPTION' in l]
+ok(not log, 'কোনো ক্র্যাশ নেই'); print('সব পরীক্ষা পাস')

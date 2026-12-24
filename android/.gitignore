@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+app/src/main/assets/
+app/src/main/res/mipmap-*dpi/
+app/src/main/res/values*/generated.xml
+*.p12
+*.jks
+__pycache__/

@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+def conf = new Properties()
+rootProject.file('app.properties').withInputStream { conf.load(it) }
+def keyFile = System.getenv('SIGN_FILE')
+
+android {
+    namespace = 'com.opgadgets.webapp'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = conf.appId
+        minSdk = 24
+        targetSdk = 36
+        versionCode = Integer.parseInt(System.getenv('VCODE') ?: '1')
+        versionName = '1.' + versionCode
+    }
+    signingConfigs {
+        if (keyFile) {
+            release {
+                storeFile = file(keyFile)
+                storeType = 'pkcs12'
+                storePassword = System.getenv('SIGN_PASS')
+                keyAlias = 'app'
+                keyPassword = System.getenv('SIGN_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (keyFile) signingConfig = signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds = false; abortOnError = false }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google ক্লাউডে কিছু যাবে না। ফোন থেকে ফোনে সরাসরি কপি করলে হিসাব সঙ্গে যাবে। -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="root" path="." /></cloud-backup>
+</data-extraction-rules>
