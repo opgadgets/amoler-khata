@@ -4,7 +4,6 @@ const phone = () => { const m = new Map(), ls = { getItem: k => m.has(k) ? m.get
 const ok = (c, m) => { console.log((c ? 'ঠিক আছে: ' : 'ভুল: ') + m); if (!c) process.exitCode = 1; }, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), nap = () => new Promise(r => setTimeout(r, 15));
 const fails = async (f, code) => { try { await f(); return false; } catch (e) { return code ? e.message === code || e.code === code : true; } };
 (async () => {
-  { const p = phone(); p.use(); await p.C.signup(p.C.ident('01999999999'), 'secret0'); const real = fetch; globalThis.fetch = async (u, o) => { const r = await real(u, o); if (String(u).includes(':8080')) console.log('  ·', o.method, String(u).split('/m')[1], r.status, (await r.clone().text()).replace(/\s+/g, ' ').slice(0, 260)); return r; }; p.docs = { '2026-01-01': { q: 1 } }; await p.sync(); p.write('2026-01-02', { q: 2 }); await p.sync().catch(e => console.log('  · ভুল', e.code, e.full)); globalThis.fetch = real; }
   const a = phone(), b = phone(), id = a.C.ident('০১৭১২৩৪৫৬৭৮'), id2 = b.C.ident('+8801712345678');
   a.docs = { '2026-12-01': { p: { fajr: 'j' } }, settings: { tg: { '2026-12-01': { v: 2, jam: 5, q: 2, m: 1, duas: [] } } } };
   a.use(); await a.C.signup(id, 'secret1'); await a.sync(); ok(true, 'নম্বর দিয়ে অ্যাকাউন্ট ও প্রথম সিঙ্ক');

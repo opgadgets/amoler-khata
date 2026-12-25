@@ -45,7 +45,7 @@ def ok(c, m):
 
 print(adb('install', '-r', sys.argv[1]))
 sh('settings put system screen_off_timeout 1800000'); sh('settings put global hide_error_dialogs 1'); time.sleep(10)
-sh('cmd alarm set-timezone Asia/Dhaka'); sh('settings put secure location_mode 3'); geo = lambda: adb('emu', 'geo', 'fix', '91.1788', '23.4682'); geo(); launch()
+sh('cmd alarm set-timezone Asia/Dhaka'); sh('settings put secure location_mode 3'); geo = lambda: adb('emu', 'geo', 'fix', '91.1788', '23.4682'); geo(); shot('0-home'); launch()
 find('ওয়াক্ত লেখা'); shot('1-day'); ok(True, 'অ্যাপ খোলে')
 
 # ---------- এই অ্যাপের নিজের পরীক্ষা ----------
@@ -60,7 +60,7 @@ def seen(t, wait):
 find('হতে বাকি'); find('নিষিদ্ধ সময়'); ok(True, 'ওয়াক্তের ঘড়ি ও নিষিদ্ধ সময় দেখায়')
 tap('আমার লোকেশন দিন'); tap('While using the app|Only this time'); geo(); time.sleep(3); geo()
 find('আপনার লোকেশন .কুমিল্লা', wait=60); ok(True, 'ফোনের লোকেশন অনুযায়ী সময়')
-net = seen('পথ দেখুন', 60); shot('2-map'); print('মসজিদের তালিকা:', 'এসেছে' if net else 'আসেনি (ইন্টারনেট বা Overpass)')
+net = seen('পথ দেখুন', 90); shot('2-map'); print('মসজিদের তালিকা:', 'এসেছে' if net else 'আসেনি (ইন্টারনেট বা Overpass)')
 if net: print([n[0].split('|')[0] for n in nodes() if 'মসজিদ' in n[0] or 'asjid' in n[0]][:8])
 tap('বড় করুন'); time.sleep(6); shot('3-map-full'); sh('input keyevent 4'); time.sleep(2); ok(front(), 'পেছনের বাটনে বড় ম্যাপ ছোট হয়')
 adb('emu', 'sensor', 'set', 'acceleration', '0:0:9.8'); adb('emu', 'sensor', 'set', 'magnetic-field', '0:30:-40')

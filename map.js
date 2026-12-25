@@ -9,12 +9,12 @@ const MapBox = (() => {
   const masjid = ({ t, bn, esc, qibla, dist }) => {
     const el = make('section', 'mj'), head = make('div', 'mh'), hold = make('div', 'mm'), list = make('div', 'ml'), area = make('button', 'btn pri area');
     el.append(head, hold, list); hold.append(make('div', 'mv')); area.hidden = true; hold.append(area);
-    let map, pins, meDot, line, loc = null, items = [], state = '', full = false, run = 0;
+    let map, pins, meDot, line, loc = null, items = [], state = '', full = false, run = 0, tries = 0;
     const km = m => m < 1000 ? bn(Math.round(m / 10) * 10) + t(' মিটার', ' m') : bn(m / 1000, 1) + t(' কিমি', ' km');
     const go = p => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
     const name = p => t(p.bn || p.n, p.en || p.n) || t('মসজিদ (নাম দেওয়া নেই)', 'Masjid (no name given)');
     const text = () => {
-      head.innerHTML = `<h2>Masjid Near Me</h2>${loc ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/mosque/@${loc.lat},${loc.lon},15z">Google Maps</a>` : ''}<button class="btn ic" data-act="mapfull" aria-label="${full ? t('ছোট করুন', 'Make smaller') : t('বড় করুন', 'Full screen')}">${full ? '✕' : '⤢'}</button>`;
+      head.innerHTML = `<h2>Masjid Near Me</h2>${loc ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/mosque/@${loc.lat},${loc.lon},15z">Google Maps</a>` : ''}<button class="btn ic" data-act="mapfull" aria-label="${full ? t('ছোট করুন', 'Make smaller') : t('বড় করুন', 'Full screen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${full ? 'M6 6l12 12M18 6L6 18' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'}"/></svg></button>`;
       area.textContent = t('এই এলাকায় খুঁজুন', 'Search this area');
       const msg = { load: t('কাছের মসজিদ খোঁজা হচ্ছে…', 'Looking for nearby masjids…'), off: t('ইন্টারনেট নেই। ম্যাপ দেখতে ইন্টারনেট চালু করুন।', 'No internet. Turn it on to see the map.'), fail: t('মসজিদের তালিকা এখন আনা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন, বা Google Maps-এ দেখুন।', 'The masjid list could not be loaded now. Try again soon, or use Google Maps.'), none: t('এই ম্যাপে আশেপাশে কোনো মসজিদ যোগ করা নেই। Google Maps-এ দেখুন।', 'This map has no masjid listed nearby. Try Google Maps.') }[state];
       list.innerHTML = (msg ? `<p class="soft sm">${msg}${state === 'fail' || state === 'off' ? ` <button class="lk" data-act="mapretry">${t('আবার চেষ্টা', 'Try again')}</button>` : ''}</p>` : '') + items.slice(0, full ? 40 : 3).map((p, i) => `<div class="mi"><button data-pin="${i}"><b>${esc(name(p))}</b><span class="soft sm">${km(p.d)}</span></button><a class="btn" target="_blank" rel="noopener" href="${go(p)}">${t('পথ দেখুন', 'Directions')}</a></div>`).join('') + (items.length > 3 && !full ? `<button class="lk" data-act="mapfull">${t(`আরও ${bn(items.length - 3)}টি মসজিদ ম্যাপে দেখুন`, `See ${items.length - 3} more on the map`)}</button>` : '');
@@ -26,12 +26,15 @@ const MapBox = (() => {
     const fit = () => { const n = items.slice(0, 5).map(p => [p.lat, p.lon]); n.length ? map.fitBounds([[loc.lat, loc.lon], ...n], { padding: [34, 34], maxZoom: 17, animate: false }) : map.setView([loc.lat, loc.lon], 15, { animate: false }); };
     const ask = async (c, r) => {
       const q = `[out:json][timeout:20];nwr(around:${r},${c.lat.toFixed(3)},${c.lon.toFixed(3)})[amenity=place_of_worship][religion=muslim];out tags center 100;`;
-      for (const u of APIS) try {
-        const s = new AbortController(), tm = setTimeout(() => s.abort(), 20000), x = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: q }), signal: s.signal }).finally(() => clearTimeout(tm));
-        if (!x.ok) continue;
-        return (await x.json()).elements.map(e => ({ lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, n: e.tags?.name || '', bn: e.tags?.['name:bn'] || '', en: e.tags?.['name:en'] || '' })).filter(p => p.lat);
-      } catch {}
-      return null;
+      // ফ্রি সার্ভারগুলো মাঝে মাঝে ধীর থাকে: ৫ সেকেন্ড পরপর পরেরটাকেও বলা হয়, যেটা আগে উত্তর দেয় সেটাই নেওয়া হয়
+      const s = new AbortController(), one = async (u, n) => {
+        await new Promise(k => setTimeout(k, n * 5000)); if (s.signal.aborted) throw 0;
+        const x = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: q }), signal: s.signal }); if (!x.ok) throw 0;
+        const y = await x.json(); if (!y.elements.length && /error|timed out/i.test(y.remark || '')) throw 0;
+        return y.elements.map(e => ({ lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, n: e.tags?.name || '', bn: e.tags?.['name:bn'] || '', en: e.tags?.['name:en'] || '' })).filter(p => p.lat);
+      };
+      const tm = setTimeout(() => s.abort(), 35000);
+      try { return await Promise.any(APIS.map(one)); } catch { return null; } finally { clearTimeout(tm); s.abort(); }
     };
     const use = got => { items = got.map(p => ({ ...p, d: dist(loc, p) })).sort((a, b) => a.d - b.d); state = items.length ? '' : 'none'; plot(); text(); };
     const search = async (c, moved) => {
@@ -40,8 +43,8 @@ const MapBox = (() => {
       state = 'load'; text();
       let got = await ask(c, 2500); if (me !== run) return;
       if (got && got.length < 3) { got = await ask(c, 8000) || got; if (me !== run) return; }
-      if (!got) { if (old) return use(old.list); state = navigator.onLine === false ? 'off' : 'fail'; return text(); }
-      use(got); if (!moved) { fit(); try { localStorage.setItem(KEY, JSON.stringify({ lat: c.lat, lon: c.lon, at: Date.now(), list: got })); } catch {} }
+      if (!got) { if (!moved && tries++ < 4) setTimeout(() => { if (me === run) search(loc); }, 20000); if (old) return use(old.list); state = navigator.onLine === false ? 'off' : 'fail'; return text(); }
+      tries = 0; use(got); if (!moved) { fit(); try { localStorage.setItem(KEY, JSON.stringify({ lat: c.lat, lon: c.lon, at: Date.now(), list: got })); } catch {} }
     };
     const setFull = v => {
       full = v; el.classList.toggle('full', v); document.documentElement.classList.toggle('lock', v);
@@ -50,7 +53,7 @@ const MapBox = (() => {
     };
     area.onclick = () => { const c = map.getCenter(); search({ lat: c.lat, lon: c.lng }, true); };
     return {
-      el, text: () => { text(); if (map) plot(); }, full: () => full, setFull, retry: () => search(loc),
+      el, text: () => { text(); if (map) plot(); }, full: () => full, setFull, retry: () => { tries = 0; search(loc); },
       pin: i => { if (!items[i]) return; map.setView([items[i].lat, items[i].lon], 17, { animate: false }); items[i].pin.openPopup(); },
       show: l => {
         if (loc && l.lat === loc.lat && l.lon === loc.lon) return map.invalidateSize({ animate: false });

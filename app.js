@@ -374,7 +374,7 @@ app.addEventListener('submit', e => {
 $('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
 const fresh = () => { if (pref.loc?.src === 'gps' && !(Date.now() - locate.at < 6e5)) locate(true); }; // ফোন নিয়ে অন্য জায়গায় গেলে সময়ও বদলায়
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); draw(); fresh(); syncNow(); } });
-addEventListener('online', () => syncNow());
+addEventListener('online', () => { syncNow(); if (pref.loc && $('#mapslot')) masjid.retry(); });
 addEventListener('storage', e => { if (e.key === BOX) { load(); draw(); } });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; draw(); });
 setInterval(() => { if (now() !== today) draw(); else tick(); }, 1000);

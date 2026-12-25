@@ -5,7 +5,7 @@ const Cloud = (() => {
   const g = globalThis, SES = 'amoler-khata-user', T = 'amoler-khata-t';
   const cfg = () => g.CLOUD_CONFIG, on = () => !!cfg()?.apiKey;
   const emu = () => cfg().emulator, idu = () => (emu() ? 'http://127.0.0.1:9099/' : 'https://') + 'identitytoolkit.googleapis.com/v1/accounts:', tku = () => (emu() ? 'http://127.0.0.1:9099/' : 'https://') + 'securetoken.googleapis.com/v1/token';
-  const fsu = () => (emu() ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com') + `/v1/projects/${cfg().projectId}/databases/(default)/documents/amol/`;
+  const root = () => `projects/${cfg().projectId}/databases/(default)/documents`, fsu = () => (emu() ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com') + '/v1/' + root();
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const user = () => get(SES, null);
   let tok = null, tokEnd = 0;
@@ -37,7 +37,8 @@ const Cloud = (() => {
       tok = j.id_token; tokEnd = Date.now() + (+j.expires_in - 120) * 1000; put(SES, { ...u, rt: j.refresh_token }); return tok;
     } catch (e) { if (e.code === 400 && e.message !== 'OFFLINE') e.message = 'EXPIRED'; throw e; }
   };
-  const fs = async (path, opt = {}) => call(fsu() + user().uid + '/m' + path, null, { ...opt, headers: { Authorization: 'Bearer ' + await token(), ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const mine = id => '/amol/' + user().uid + '/m' + (id ? '/' + id : '');
+  const fs = async (path, opt = {}) => call(fsu() + path, null, { ...opt, headers: { Authorization: 'Bearer ' + await token(), ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
 
   const box = id => id === 'settings' ? id : id.slice(0, 7), canon = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).sort().map(k => [k, canon(o[k])]) : o, same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const deep = (a, b) => { // একই দিনে দুই ফোনে লেখা হলে দুই দিকের ঘর মিলিয়ে রাখে, একই ঘরে নতুনটা (a) থাকে
@@ -46,7 +47,7 @@ const Cloud = (() => {
   };
   const pull = async () => {
     const out = {}; let page = '';
-    do { const j = await fs('?pageSize=300' + page); for (const d of j.documents || []) out[d.name.split('/').pop()] = { up: d.updateTime, d: JSON.parse(d.fields.d.stringValue) }; page = j.nextPageToken ? '&pageToken=' + encodeURIComponent(j.nextPageToken) : ''; } while (page);
+    do { const j = await fs(mine() + '?pageSize=300' + page); for (const d of j.documents || []) out[d.name.split('/').pop()] = { up: d.updateTime, d: JSON.parse(d.fields.d.stringValue) }; page = j.nextPageToken ? '&pageToken=' + encodeURIComponent(j.nextPageToken) : ''; } while (page);
     return out;
   };
   // docs: ফোনের হিসাব। fn(docs) দিয়ে মেলানো হিসাব ফেরত যায়।
@@ -57,10 +58,12 @@ const Cloud = (() => {
       else { out[id] = x.t >= (ts[id] || 0) ? deep(x.v, docs[id]) : deep(docs[id], x.v); nt[id] = same(out[id], x.v) ? x.t : Math.max(Date.now(), x.t + 1); }
     }
     for (const id of Object.keys(out)) { nt[id] ||= Date.now(); const x = far[box(id)]?.d[id]; if (!x || x.t !== nt[id] || !same(x.v, out[id])) dirty.add(box(id)); }
-    for (const b of dirty) {
+    // সব মাস একসঙ্গে লেখা হয়, আর শুধু তখনই যদি এর মধ্যে অন্য ফোন কিছু না বদলে থাকে
+    const writes = [...dirty].map(b => {
       const d = { ...far[b]?.d }; for (const id of Object.keys(out)) if (box(id) === b) d[id] = { t: nt[id], v: out[id] };
-      await fs(`/${b}?` + (far[b] ? 'currentDocument.updateTime=' + encodeURIComponent(far[b].up) : 'currentDocument.exists=false'), { method: 'PATCH', body: JSON.stringify({ fields: { d: { stringValue: JSON.stringify(d) } } }) });
-    }
+      return { update: { name: root() + mine(b), fields: { d: { stringValue: JSON.stringify(d) } } }, currentDocument: far[b] ? { updateTime: far[b].up } : { exists: false } };
+    });
+    if (writes.length) await fs(':commit', { method: 'POST', body: JSON.stringify({ writes }) });
     return { out, nt, from: docs, ts };
   };
   const sync = async (read, write) => {
@@ -80,7 +83,7 @@ const Cloud = (() => {
     reset: mail => call(idu() + 'sendOobCode?key=' + cfg().apiKey, { requestType: 'PASSWORD_RESET', email: mail }),
     logout: () => { tok = null; put(SES, null); },
     remove: async (id, pass) => { // আবার পাসওয়ার্ড নিয়ে, আগে হিসাব, পরে অ্যাকাউন্ট মোছে
-      await auth('signInWithPassword', id, pass); for (const b of Object.keys(await pull())) await fs('/' + b, { method: 'DELETE' });
+      await auth('signInWithPassword', id, pass); for (const b of Object.keys(await pull())) await fs(mine(b), { method: 'DELETE' });
       await call(idu() + 'delete?key=' + cfg().apiKey, { idToken: await token() }); tok = null; put(SES, null); put(T, null); put('amoler-khata-owner', null);
     }
   };
