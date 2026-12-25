@@ -93,6 +93,10 @@ scroll_tap('ব্যাকআপ ফেরান'); time.sleep(3); tap('amoler-
 tap(r'^আজ\|', -1); find('বাকি ৯০০ বার'); find('১/৫'); ok(True, 'ব্যাকআপ ফেরালে হিসাব ফিরে আসে')
 
 sh('cmd uimode night yes'); time.sleep(4); launch(); find('ওয়াক্ত লেখা'); shot('12-dark'); ok(True, 'অটো মোডে ফোনের সঙ্গে ডার্ক হয়')
+sh('cmd uimode night no'); time.sleep(4); launch(); tap('সেটিংস'); find('পাসওয়ার্ড ভুলে'); shot('13-login')
+tap(r'^নতুন অ্যাকাউন্ট\|'); find('অ্যাকাউন্ট খুলুন'); shot('14-new-account'); tap(r'^লগইন\|'); ok(True, 'লগইন আর নতুন অ্যাকাউন্টের ফর্ম দেখায়')
+scroll_tap(r'^মোবাইল নম্বর বা ইমেইল\|'); sh('input text nobody@example.com'); time.sleep(1); sh('input keyevent 61'); time.sleep(1); sh('input text not-a-real-account'); time.sleep(1); sh('input keyevent 66')
+find('পাসওয়ার্ড মেলেনি', wait=40); shot('15-wrong-login'); ok(True, 'আসল সার্ভার সাড়া দেয়, অচেনা অ্যাকাউন্টে ঢুকতে দেয় না')
 lines = adb('logcat', '-d').splitlines()
 log = [l for i, l in enumerate(lines) if f'ANR in {PKG}' in l or 'FATAL EXCEPTION' in l and PKG in ' '.join(lines[i:i + 3])]
 js = [l for l in lines if 'chromium' in l and 'Uncaught' in l]; print(js[:5])
