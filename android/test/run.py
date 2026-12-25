@@ -44,38 +44,56 @@ def ok(c, m):
     if not c: shot('FAIL'); sys.exit(1)
 
 print(adb('install', '-r', sys.argv[1]))
-sh('settings put system screen_off_timeout 1800000'); sh('settings put global hide_error_dialogs 1'); time.sleep(10); launch()
+sh('settings put system screen_off_timeout 1800000'); sh('settings put global hide_error_dialogs 1'); time.sleep(10)
+sh('cmd alarm set-timezone Asia/Dhaka'); sh('settings put secure location_mode 3'); geo = lambda: adb('emu', 'geo', 'fix', '91.1788', '23.4682'); geo(); launch()
 find('ওয়াক্ত লেখা'); shot('1-day'); ok(True, 'অ্যাপ খোলে')
 
 # ---------- এই অ্যাপের নিজের পরীক্ষা ----------
 def tab(name, shot_name, expect):
     tap(f'^{name}\\|', -1); find(expect); shot(shot_name); ok(True, f'"{name}" পাতা খোলে')
+def seen(t, wait):
+    end = time.time() + wait
+    while time.time() < end:
+        if any(re.search(nfc(t), n[0]) for n in nodes()): return True
+    return False
 
-tap(r'^জামাতে\|', 1); find('১/৫'); ok(True, 'ফজর জামাতে লেখা যায়')
+find('হতে বাকি'); find('নিষিদ্ধ সময়'); ok(True, 'ওয়াক্তের ঘড়ি ও নিষিদ্ধ সময় দেখায়')
+tap('আমার লোকেশন দিন'); tap('While using the app|Only this time'); geo(); time.sleep(3); geo()
+find('আপনার লোকেশন .কুমিল্লা', wait=60); ok(True, 'ফোনের লোকেশন অনুযায়ী সময়')
+net = seen('পথ দেখুন', 60); shot('2-map'); print('মসজিদের তালিকা:', 'এসেছে' if net else 'আসেনি (ইন্টারনেট বা Overpass)')
+if net: print([n[0].split('|')[0] for n in nodes() if 'মসজিদ' in n[0] or 'asjid' in n[0]][:8])
+tap('বড় করুন'); time.sleep(6); shot('3-map-full'); sh('input keyevent 4'); time.sleep(2); ok(front(), 'পেছনের বাটনে বড় ম্যাপ ছোট হয়')
+adb('emu', 'sensor', 'set', 'acceleration', '0:0:9.8'); adb('emu', 'sensor', 'set', 'magnetic-field', '0:30:-40')
+tap('কিবলা'); find('ফোন সমান ধরে|এটাই কিবলার'); time.sleep(2); shot('4-qibla'); ok(True, 'কিবলা কম্পাস ফোনের সেন্সরে সাড়া দেয়')
+
+scroll_tap(r'^জামাতে\|', 1); find('১/৫'); ok(True, 'ফজর জামাতে লেখা যায়')
 scroll_tap('ফিরুল্লাহ .১০০'); find('বাকি ৯০০ বার'); ok(True, 'যিকির গোনা যায়')
-sh(f'am force-stop {PKG}'); launch(); find('বাকি ৯০০ বার'); find('১/৫'); shot('2-after-restart'); ok(True, 'অ্যাপ বন্ধ করে খুললেও হিসাব থাকে')
-tab('নামাজের পর', '3-post', 'ইস্তিগফার')
-tab('মাস', '4-month', 'কোন ওয়াক্ত কেমন')
-tab('গ্রাফ', '5-graph', 'টেবিলে দেখুন')
-tab('টার্গেট', '6-target', 'প্রতিদিনের টার্গেট')
+sh(f'am force-stop {PKG}'); launch(); find('বাকি ৯০০ বার'); find('১/৫'); find('আপনার লোকেশন'); shot('5-after-restart'); ok(True, 'অ্যাপ বন্ধ করে খুললেও হিসাব ও লোকেশন থাকে')
+tab('নামাজের পর', '6-post', 'ইস্তিগফার')
+tab('মাস', '7-month', 'কোন ওয়াক্ত কেমন')
+tab('গ্রাফ', '8-graph', 'টেবিলে দেখুন')
+tab('টার্গেট', '9-target', 'প্রতিদিনের টার্গেট')
+tap('সেটিংস'); find('অ্যাকাউন্ট'); shot('10-settings'); ok(True, 'সেটিংস খোলে')
+tap(r'^English\|'); find('Appearance'); tap(r'^Night\|'); time.sleep(1); tap(r'^Today\|', -1); find('Forbidden prayer times'); time.sleep(3); shot('11-english-night'); ok(True, 'ইংরেজি ও নাইট মোড')
+tap('Settings'); tap(r'^Light\|'); tap(r'^বাংলা\|'); find('রং')
 
 sh('input keyevent 4'); time.sleep(2); find('ওয়াক্ত লেখা'); ok(front(), 'পেছনের বাটনে "আজ" পাতায় ফেরে')
 sh('input keyevent 4'); time.sleep(3); ok(not front(), '"আজ" পাতা থেকে পেছনের বাটনে অ্যাপ বন্ধ হয়')
 
-launch(); tap(r'^টার্গেট\|', -1); find('প্রতিদিনের টার্গেট')
-find('আনইনস্টল করলে')
+launch(); tap('সেটিংস'); find('ব্যাকআপ ফাইল')
 ok(not any('Install app' in n[0] for n in nodes()), '"Install app" লেখা দেখায় না')
-scroll_tap('ব্যাকআপ নামান'); shot('7-backup-saved'); time.sleep(2)
+scroll_tap('ব্যাকআপ নামান'); time.sleep(3)
 f = sh('ls /sdcard/Download/').split(); print(f)
 f = [x for x in f if x.startswith('amoler-khata-backup')]; ok(len(f) == 1, 'ব্যাকআপ ফাইল Download ফোল্ডারে যায়')
 d = json.loads(adb('exec-out', 'cat', f'/sdcard/Download/{f[0]}', raw=True))
 ok(any(v.get('p', {}).get('fajr') == 'j' for v in d['docs'].values()), 'ব্যাকআপ ফাইলে হিসাব আছে')
 
-sh(f'pm clear {PKG}'); launch(); find('০/৫'); tap(r'^টার্গেট\|', -1); find('প্রতিদিনের টার্গেট')
-scroll_tap('ব্যাকআপ ফেরান'); time.sleep(3); shot('8-picker'); tap('amoler-khata-backup'); time.sleep(3)
-tap(r'^আজ\|', -1); find('বাকি ৯০০ বার'); find('১/৫'); shot('9-restored'); ok(True, 'ব্যাকআপ ফেরালে হিসাব ফিরে আসে')
+sh(f'pm clear {PKG}'); launch(); find('০/৫'); tap('সেটিংস'); find('ব্যাকআপ ফাইল')
+scroll_tap('ব্যাকআপ ফেরান'); time.sleep(3); tap('amoler-khata-backup'); time.sleep(3)
+tap(r'^আজ\|', -1); find('বাকি ৯০০ বার'); find('১/৫'); ok(True, 'ব্যাকআপ ফেরালে হিসাব ফিরে আসে')
 
-sh('cmd uimode night yes'); time.sleep(4); launch(); find('ওয়াক্ত লেখা'); shot('10-dark'); ok(True, 'ডার্ক মোডে চলে')
+sh('cmd uimode night yes'); time.sleep(4); launch(); find('ওয়াক্ত লেখা'); shot('12-dark'); ok(True, 'অটো মোডে ফোনের সঙ্গে ডার্ক হয়')
 lines = adb('logcat', '-d').splitlines()
 log = [l for i, l in enumerate(lines) if f'ANR in {PKG}' in l or 'FATAL EXCEPTION' in l and PKG in ' '.join(lines[i:i + 3])]
-ok(not log, 'অ্যাপ ক্র্যাশ বা হ্যাং করেনি'); print('সব পরীক্ষা পাস')
+js = [l for l in lines if 'chromium' in l and 'Uncaught' in l]; print(js[:5])
+ok(not log and not js, 'অ্যাপে কোনো ভুল বা ক্র্যাশ নেই'); print('সব পরীক্ষা পাস')

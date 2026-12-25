@@ -31,7 +31,7 @@ def values(d, body):
     (res / d).mkdir(exist_ok=True)
     (res / d / 'generated.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + body + '</resources>\n', 'utf-8')
 col = lambda **k: ''.join(f'    <color name="{n}">{v}</color>\n' for n, v in k.items())
-values('values', ''.join(f'    <string name="{k}">{escape(v)}</string>\n' for k, v in STR.items()) + col(top=conf['topColor'], top_light=conf['topColor'], page=conf['pageColor']))
+values('values', ''.join(f'    <string name="{k}">{escape(v)}</string>\n' for k, v in STR.items()) + col(top=conf['topColor'], top_light=conf.get('iconColor', conf['topColor']), page=conf['pageColor']))
 values('values-night', col(top=conf['topColorDark'], page=conf['pageColorDark']))
 
 # গোল আইকনেও যেন কোনা না কাটে, তাই ছবিটা ৭২% মাপে মাঝখানে বসে

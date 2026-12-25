@@ -4,7 +4,7 @@ name: APK
 on:
   push:
     branches: [main, android-app]
-    paths-ignore: ['README.md', 'sw.js', 'manifest.webmanifest']
+    paths-ignore: ['README.md', 'sw.js', 'version.py', 'manifest.webmanifest', 'cloud/**', '.github/workflows/cloud.yml']
   workflow_dispatch:
 permissions:
   contents: write

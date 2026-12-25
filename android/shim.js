@@ -14,11 +14,6 @@
   HTMLAnchorElement.prototype.click = function () { local(this) ? save(this) : click.call(this); };
   addEventListener('click', e => { const a = e.target.closest?.('a'); if (local(a)) { e.preventDefault(); save(a); } }, true);
 
-  // পেছনের বাটন: অন্য পাতায় থাকলে "আজ" পাতায় ফেরে, "আজ" পাতায় থাকলে অ্যাপ বন্ধ হয়
-  window.androidBack = () => {
-    const day = document.querySelector('#tabs [data-tab=day]');
-    if (!day || day.getAttribute('aria-current') === 'page') return false;
-    day.click();
-    return true;
-  };
+  // পেছনের বাটন: ম্যাপ বড় থাকলে ছোট হয়, অন্য পাতায় থাকলে "আজ" পাতায় ফেরে, "আজ" পাতায় থাকলে অ্যাপ বন্ধ হয় (app.js)
+  window.androidBack = () => !!window.appBack?.();
 })();

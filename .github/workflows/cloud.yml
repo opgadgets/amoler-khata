@@ -1,0 +1,17 @@
+# লগইন ও সিঙ্কের কোড আর Firestore-এর নিরাপত্তার নিয়ম Firebase এমুলেটরে পরীক্ষা করে। আসল সার্ভারে কিছু যায় না।
+name: Login test
+on:
+  push:
+    branches: [main, android-app]
+    paths: ['cloud.js', 'cloud/**', '.github/workflows/cloud.yml']
+permissions:
+  contents: read
+jobs:
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: cd cloud && npx -y firebase-tools@latest emulators:exec --only auth,firestore --project demo-amol "node test.js"

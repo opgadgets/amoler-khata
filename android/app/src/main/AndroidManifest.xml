@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INTERNET অনুমতি ইচ্ছা করেই নেই: অ্যাপ পুরোপুরি অফলাইনে চলে, কোনো হিসাব ফোনের বাইরে যেতে পারে না। -->
+<!-- INTERNET: ম্যাপ, মসজিদ খোঁজা ও লগইন। LOCATION: ওয়াক্তের সময়, মসজিদ ও কিবলা; শুধু অ্যাপ খোলা থাকলে। বাকি সব অফলাইনে চলে। -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
