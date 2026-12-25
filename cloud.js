@@ -24,7 +24,7 @@ const Cloud = (() => {
     let r; const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
     try { r = await fetch(url, { method: body ? 'POST' : 'GET', signal: c.signal, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body), ...opt }); } catch { throw new Error('OFFLINE'); } finally { clearTimeout(t); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(String(j.error?.message || j.error || r.status).split(' ')[0]); e.code = r.status; throw e; }
+    if (!r.ok) { const e = new Error(String(j.error?.message || j.error || r.status).split(' ')[0]); e.code = r.status; e.full = j.error?.message; throw e; }
     return j;
   };
   const enter = (j, show) => { tok = j.idToken; tokEnd = Date.now() + (+j.expiresIn - 120) * 1000; put(SES, { uid: j.localId, rt: j.refreshToken, show }); };
